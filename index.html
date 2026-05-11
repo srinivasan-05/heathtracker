@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Health Tracker" />
+  <meta name="theme-color" content="#0f0f0f" />
+  <title>Health Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: #0f0f0f; color: #f0f0f0; font-family: 'DM Sans', sans-serif; overscroll-behavior: none; }
+    #root { height: 100%; }
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #2e2e2e; border-radius: 99px; }
+    input:focus { outline: none; border-color: #c8f542 !important; }
+    input[type=time]::-webkit-calendar-picker-indicator { filter: invert(1) opacity(0.5); }
+    input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+    @keyframes slideUp { from { transform: translateY(24px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+
+const C = {
+  bg:"#0f0f0f", surface:"#1a1a1a", card:"#222", border:"#2e2e2e",
+  accent:"#c8f542", text:"#f0f0f0", muted:"#666",
+  danger:"#ff5a5a", warning:"#ffb74d", success:"#69f0ae",
+  blue:"#82b1ff", purple:"#ce93d8", cyan:"#4dd0e1",
+};
+
+const MEAL_TYPES = ["Breakfast","Lunch","Dinner","Snack"];
+const TABS = [
+  {id:"dashboard",label:"Dashboard",icon:"◉"},
+  {id:"calories",label:"Calories",icon:"🔥"},
+  {id:"water",label:"Water",icon:"💧"},
+  {id:"weight",label:"Weight",icon:"⚖️"},
+  {id:"sleep",label:"Sleep",icon:"🌙"},
+  {id:"steps",label:"Steps",icon:"👟"},
+];
+
+const PRESETS = [
+  {name:"Idli (1)",cal:39,p:1.8,c:8,f:0.2},
+  {name:"Plain Dosa",cal:120,p:2.5,c:21,f:3},
+  {name:"Masala Dosa",cal:220,p:5,c:34,f:7},
+  {name:"Rava Dosa",cal:145,p:3,c:24,f:4},
+  {name:"Uttapam",cal:175,p:4.5,c:30,f:4},
+  {name:"Upma (1 cup)",cal:220,p:5,c:35,f:7},
+  {name:"Pongal (1 cup)",cal:280,p:7,c:40,f:10},
+  {name:"Vada (1)",cal:130,p:4.5,c:15,f:6},
+  {name:"Chapati",cal:104,p:3.5,c:18,f:2.5},
+  {name:"Poori",cal:145,p:3,c:20,f:6},
+  {name:"Steamed Rice (1 cup)",cal:206,p:4.3,c:44,f:0.5},
+  {name:"Sambar Rice (1 cup)",cal:260,p:8,c:46,f:5},
+  {name:"Curd Rice (1 cup)",cal:210,p:6,c:38,f:4},
+  {name:"Lemon Rice (1 cup)",cal:265,p:4.5,c:46,f:7},
+  {name:"Coconut Rice (1 cup)",cal:310,p:4,c:48,f:11},
+  {name:"Tomato Rice (1 cup)",cal:255,p:5,c:45,f:6},
+  {name:"Chicken Biryani (1 cup)",cal:340,p:18,c:46,f:10},
+  {name:"Mutton Biryani (1 cup)",cal:380,p:20,c:45,f:13},
+  {name:"Veg Biryani (1 cup)",cal:270,p:6,c:48,f:7},
+  {name:"Sambar (1 cup)",cal:95,p:4,c:15,f:2},
+  {name:"Rasam (1 cup)",cal:55,p:2,c:9,f:1},
+  {name:"Dal (1 cup)",cal:198,p:10,c:28,f:5},
+  {name:"Chicken Curry (100g)",cal:165,p:16,c:5,f:9},
+  {name:"Mutton Curry (100g)",cal:195,p:19,c:4,f:12},
+  {name:"Fish Curry (100g)",cal:140,p:15,c:4,f:7},
+  {name:"Egg Curry",cal:165,p:9,c:6,f:12},
+  {name:"Paneer Curry (100g)",cal:220,p:10,c:7,f:17},
+  {name:"Potato Fry (1 cup)",cal:210,p:3,c:30,f:9},
+  {name:"Fish Fry (100g)",cal:190,p:18,c:6,f:10},
+  {name:"Chicken Fry (80g)",cal:210,p:20,c:5,f:13},
+  {name:"Parotta",cal:240,p:5,c:36,f:9},
+  {name:"Kothu Parotta",cal:410,p:14,c:52,f:16},
+  {name:"Ghee (1 tsp)",cal:45,p:0,c:0,f:5},
+  {name:"Coconut Chutney (2 tbsp)",cal:55,p:0.8,c:3,f:4.5},
+  {name:"Payasam (1 cup)",cal:260,p:6,c:44,f:7},
+  {name:"Mysore Pak (40g)",cal:210,p:3,c:24,f:12},
+  {name:"Filter Coffee",cal:65,p:2,c:9,f:2.5},
+  {name:"Masala Tea",cal:55,p:2,c:8,f:2},
+  {name:"Buttermilk (1 glass)",cal:40,p:2.5,c:4,f:1},
+  {name:"Tender Coconut Water",cal:60,p:0.7,c:15,f:0.2},
+  {name:"Ragi Malt",cal:150,p:4,c:28,f:2},
+];
+
+const today = new Date().toISOString().split("T")[0];
+const last7 = Array.from({length:7}).map((_,i)=>{ const d=new Date(); d.setDate(d.getDate()-(6-i)); return d.toISOString().split("T")[0]; });
+const days = ["Su","Mo","Tu","We","Th","Fr","Sa"];
+
+function useLS(key, init) {
+  const [v,setV] = useState(()=>{ try { const s=localStorage.getItem(key); return s?JSON.parse(s):init; } catch { return init; } });
+  useEffect(()=>{ localStorage.setItem(key,JSON.stringify(v)); },[v,key]);
+  return [v,setV];
+}
+
+function Ring({pct,size=110,stroke=9,color=C.accent,children}) {
+  const r=(size-stroke*2)/2, circ=2*Math.PI*r, filled=Math.min(pct/100,1)*circ;
+  return (
+    <div style={{position:"relative",width:size,height:size,flexShrink:0}}>
+      <svg width={size} height={size} style={{transform:"rotate(-90deg)"}}>
+        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={C.border} strokeWidth={stroke}/>
+        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round"
+          strokeDasharray={`${filled} ${circ-filled}`} style={{transition:"stroke-dasharray 0.6s cubic-bezier(0.34,1.56,0.64,1)"}}/>
+      </svg>
+      <div style={{position:"absolute",inset:0,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center"}}>{children}</div>
+    </div>
+  );
+}
+
+function Bar({v,max,color}) {
+  return (
+    <div style={{height:4,background:C.border,borderRadius:99,overflow:"hidden",marginTop:10}}>
+      <div style={{height:"100%",width:`${Math.min((v/max)*100,100)}%`,background:color,borderRadius:99,transition:"width 0.5s"}}/>
+    </div>
+  );
+}
+
+function WeeklyBars({data,max,color,formatVal}) {
+  return (
+    <div style={{display:"flex",alignItems:"flex-end",gap:6,height:70}}>
+      {data.map(({date,value},i)=>{
+        const pct=Math.min((value/max)*100,110), isToday=date===today;
+        const d=new Date(date+"T00:00:00");
+        return (
+          <div key={date} style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:4}}>
+            {value>0 && <div style={{fontSize:8,color,fontFamily:"monospace"}}>{formatVal?formatVal(value):value}</div>}
+            <div style={{width:"100%",borderRadius:5,background:isToday?color:value>0?color+"55":C.border,height:`${Math.max(pct*0.55,4)}px`,transition:"height 0.4s"}}/>
+            <div style={{fontSize:9,color:isToday?color:C.muted,fontWeight:isToday?700:400}}>{days[d.getDay()]}</div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ── FOOD MODAL ──
+function FoodModal({onAdd,onClose}) {
+  const [tab,setTab]=useState("preset");
+  const [preset,setPreset]=useState(null);
+  const [meal,setMeal]=useState("Breakfast");
+  const [qty,setQty]=useState(1);
+  const [custom,setCustom]=useState({name:"",cal:"",p:"",c:"",f:""});
+  const [search,setSearch]=useState("");
+  const ref=useRef();
+  useEffect(()=>ref.current?.focus(),[]);
+  const filtered=PRESETS.filter(p=>p.name.toLowerCase().includes(search.toLowerCase()));
+  const inp={background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,color:C.text,padding:"8px 12px",fontSize:13,width:"100%"};
+
+  function doAdd() {
+    if(tab==="preset"&&preset) onAdd({id:Date.now(),name:preset.name,meal,calories:Math.round(preset.cal*qty),protein:+(preset.p*qty).toFixed(1),carbs:+(preset.c*qty).toFixed(1),fat:+(preset.f*qty).toFixed(1)});
+    else if(tab==="custom"&&custom.name&&custom.cal) onAdd({id:Date.now(),name:custom.name,meal,calories:+custom.cal||0,protein:+custom.p||0,carbs:+custom.c||0,fat:+custom.f||0});
+  }
+
+  return (
+    <div onClick={onClose} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.85)",zIndex:200,display:"flex",alignItems:"center",justifyContent:"center",backdropFilter:"blur(6px)",animation:"fadeIn 0.15s"}}>
+      <div onClick={e=>e.stopPropagation()} style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:20,width:400,maxWidth:"calc(100vw - 24px)",maxHeight:"92vh",display:"flex",flexDirection:"column",overflow:"hidden",animation:"slideUp 0.2s cubic-bezier(0.34,1.56,0.64,1)"}}>
+        <div style={{padding:"18px 18px 0",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+          <span style={{fontWeight:700,fontSize:16}}>Add Food</span>
+          <button onClick={onClose} style={{background:"none",border:"none",color:C.muted,cursor:"pointer",fontSize:22,lineHeight:1}}>×</button>
+        </div>
+        <div style={{display:"flex",gap:4,padding:"12px 18px 0"}}>
+          {["preset","custom"].map(t=>(
+            <button key={t} onClick={()=>setTab(t)} style={{flex:1,padding:"7px 0",borderRadius:8,border:"none",cursor:"pointer",background:tab===t?C.accent:C.card,color:tab===t?"#000":C.muted,fontWeight:600,fontSize:12,transition:"all 0.15s"}}>{t==="preset"?"Quick Add":"Custom"}</button>
+          ))}
+        </div>
+        <div style={{padding:18,overflowY:"auto",flex:1}}>
+          {tab==="preset"?(
+            <>
+              <input ref={ref} placeholder="Search foods…" value={search} onChange={e=>setSearch(e.target.value)} style={{...inp,marginBottom:10}}/>
+              <div style={{display:"flex",flexDirection:"column",gap:3,maxHeight:190,overflowY:"auto"}}>
+                {filtered.map(p=>(
+                  <div key={p.name} onClick={()=>setPreset(p)} style={{padding:"9px 11px",borderRadius:9,cursor:"pointer",background:preset?.name===p.name?C.accent+"20":"transparent",border:`1px solid ${preset?.name===p.name?C.accent:"transparent"}`,display:"flex",justifyContent:"space-between",alignItems:"center",transition:"all 0.1s"}}>
+                    <div>
+                      <div style={{fontSize:13,color:C.text,fontWeight:500}}>{p.name}</div>
+                      <div style={{fontSize:11,color:C.muted}}>P{p.p}g · C{p.c}g · F{p.f}g</div>
+                    </div>
+                    <span style={{fontFamily:"monospace",fontWeight:700,color:C.accent,fontSize:13}}>{p.cal}</span>
+                  </div>
+                ))}
+              </div>
+              {preset&&(
+                <div style={{marginTop:10}}>
+                  <div style={{fontSize:10,color:C.muted,letterSpacing:1,textTransform:"uppercase",marginBottom:6}}>Quantity</div>
+                  <div style={{display:"flex",alignItems:"center",gap:10}}>
+                    <button onClick={()=>setQty(q=>Math.max(0.25,q-0.25))} style={{width:32,height:32,borderRadius:8,border:`1px solid ${C.border}`,background:C.card,color:C.text,cursor:"pointer",fontSize:18}}>−</button>
+                    <span style={{fontFamily:"monospace",color:C.accent,fontWeight:700,minWidth:32,textAlign:"center"}}>{qty}</span>
+                    <button onClick={()=>setQty(q=>q+0.25)} style={{width:32,height:32,borderRadius:8,border:`1px solid ${C.border}`,background:C.card,color:C.text,cursor:"pointer",fontSize:18}}>+</button>
+                    <span style={{fontSize:11,color:C.muted}}>= {Math.round(preset.cal*qty)} kcal</span>
+                  </div>
+                </div>
+              )}
+            </>
+          ):(
+            <div style={{display:"flex",flexDirection:"column",gap:9}}>
+              <input ref={ref} placeholder="Food name" value={custom.name} onChange={e=>setCustom(c=>({...c,name:e.target.value}))} style={inp}/>
+              <input placeholder="Calories (kcal)" type="number" value={custom.cal} onChange={e=>setCustom(c=>({...c,cal:e.target.value}))} style={inp}/>
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:7}}>
+                <input placeholder="Protein g" type="number" value={custom.p} onChange={e=>setCustom(c=>({...c,p:e.target.value}))} style={inp}/>
+                <input placeholder="Carbs g" type="number" value={custom.c} onChange={e=>setCustom(c=>({...c,c:e.target.value}))} style={inp}/>
+                <input placeholder="Fat g" type="number" value={custom.f} onChange={e=>setCustom(c=>({...c,f:e.target.value}))} style={inp}/>
+              </div>
+            </div>
+          )}
+          <div style={{marginTop:14}}>
+            <div style={{fontSize:10,color:C.muted,letterSpacing:1,textTransform:"uppercase",marginBottom:8}}>Meal</div>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:6}}>
+              {MEAL_TYPES.map(m=>(
+                <button key={m} onClick={()=>setMeal(m)} style={{padding:"8px 0",borderRadius:9,border:`1px solid ${meal===m?C.accent:C.border}`,background:meal===m?C.accent+"18":"transparent",color:meal===m?C.accent:C.muted,cursor:"pointer",fontSize:12,fontWeight:600,transition:"all 0.15s"}}>{m}</button>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div style={{padding:"0 18px 18px"}}>
+          <button onClick={doAdd} disabled={tab==="preset"?!preset:(!custom.name||!custom.cal)} style={{width:"100%",padding:"12px 0",borderRadius:11,border:"none",background:C.accent,color:"#000",fontWeight:700,fontSize:14,cursor:"pointer",opacity:(tab==="preset"?!preset:!custom.name||!custom.cal)?0.4:1,transition:"opacity 0.15s"}}>Add to Log</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── CALORIES ──
+function CalTab({entries,setEntries,goal,setGoal}) {
+  const [modal,setModal]=useState(false);
+  const [editGoal,setEditGoal]=useState(false);
+  const [gInput,setGInput]=useState(goal);
+  const td=entries.filter(e=>e.date===today);
+  const totCal=td.reduce((s,e)=>s+e.calories,0);
+  const totP=td.reduce((s,e)=>s+e.protein,0);
+  const totC=td.reduce((s,e)=>s+e.carbs,0);
+  const totF=td.reduce((s,e)=>s+e.fat,0);
+  const pct=(totCal/goal)*100;
+  const rc=pct>110?C.danger:pct>90?C.warning:C.accent;
+  const groups=MEAL_TYPES.map(m=>({m,items:td.filter(e=>e.meal===m)})).filter(g=>g.items.length>0);
+
+  return (
+    <div style={{display:"flex",flexDirection:"column",gap:14}}>
+      <div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:20,padding:22}}>
+        <div style={{display:"flex",alignItems:"center",gap:22}}>
+          <Ring pct={pct} color={rc}>
+            <span style={{fontSize:20,fontWeight:800,color:C.text,fontFamily:"monospace"}}>{totCal}</span>
+            <span style={{fontSize:9,color:C.muted,textTransform:"uppercase",letterSpacing:1}}>kcal</span>
+          </Ring>
+          <div style={{flex:1}}>
+            <div style={{fontSize:10,color:C.muted,letterSpacing:1,textTransform:"uppercase",marginBottom:6}}>Daily Goal</div>
+            {editGoal?(
+              <div style={{display:"flex",gap:6,alignItems:"center",marginBottom:12}}>
+                <input type="number" value={gInput} onChange={e=>setGInput(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){setGoal(+gInput||2000);setEditGoal(false);}}} autoFocus style={{background:C.card,border:`1px solid ${C.accent}`,borderRadius:6,color:C.text,padding:"4px 8px",fontSize:14,width:90,fontFamily:"monospace"}}/>
+                <button onClick={()=>{setGoal(+gInput||2000);setEditGoal(false);}} style={{background:C.accent,border:"none",borderRadius:6,padding:"4px 10px",cursor:"pointer",fontWeight:700,color:"#000"}}>✓</button>
+              </div>
+            ):(
+              <div onClick={()=>setEditGoal(true)} style={{cursor:"pointer",display:"flex",alignItems:"baseline",gap:6,marginBottom:12}}>
+                <span style={{fontSize:20,fontWeight:700,fontFamily:"monospace"}}>{goal}</span>
+                <span style={{fontSize:10,color:C.muted}}>kcal · edit</span>
+              </div>
+            )}
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+              <div><div style={{fontSize:9,color:C.muted,textTransform:"uppercase",letterSpacing:1}}>Remaining</div><div style={{fontSize:16,fontWeight:700,color:goal-totCal<0?C.danger:C.success,fontFamily:"monospace"}}>{goal-totCal}</div></div>
+              <div><div style={{fontSize:9,color:C.muted,textTransform:"uppercase",letterSpacing:1}}>Progress</div><div style={{fontSize:16,fontWeight:700,color:rc,fontFamily:"monospace"}}>{Math.min(Math.round(pct),999)}%</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:20,padding:20}}>
+        <div style={{fontSize:10,color:C.muted,letterSpacing:2,textTransform:"uppercase",marginBottom:14}}>Macronutrients</div>
+        {[{l:"Protein",v:totP,max:150,color:C.blue},{l:"Carbs",v:totC,max:250,color:C.warning},{l:"Fat",v:totF,max:65,color:C.success}].map(m=>(
+          <div key={m.l} style={{marginBottom:12}}>
+            <div style={{display:"flex",justifyContent:"space-between",marginBottom:4}}>
+              <span style={{fontSize:11,color:C.muted,textTransform:"uppercase",letterSpacing:1}}>{m.l}</span>
+              <span style={{fontSize:11,color:C.text,fontFamily:"monospace"}}>{Math.round(m.v)}g / {m.max}g</span>
+            </div>
+            <div style={{height:5,background:C.border,borderRadius:99,overflow:"hidden"}}>
+              <div style={{height:"100%",width:`${Math.min((m.v/m.max)*100,100)}%`,background:m.color,borderRadius:99,transition:"width 0.5s"}}/>
+            </div>
+          </div>
+        ))}
+        <div style={{display:"flex",gap:8,marginTop:12,paddingTop:12,borderTop:`1px solid ${C.border}`}}>
+          {[{l:"Protein",v:totP,c:C.blue},{l:"Carbs",v:totC,c:C.warning},{l:"Fat",v:totF,c:C.success}].map(m=>(
+            <div key={m.l} style={{flex:1,textAlign:"center"}}>
+              <div style={{fontSize:15,fontWeight:700,color:m.c,fontFamily:"monospace"}}>{Math.round(m.v)}g</div>
+              <div style={{fontSize:10,color:C.muted,marginTop:2}}>{m.l}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:20,padding:"16px 0"}}>
+        <div style={{padding:"0 16px 12px",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+          <span style={{fontSize:10,color:C.muted,letterSpacing:2,textTransform:"uppercase"}}>Food Log · {td.length} items</span>
+          <button onClick={()=>setModal(true)} style={{background:C.accent,border:"none",borderRadius:20,padding:"5px 14px",fontWeight:700,fontSize:12,color:"#000",cursor:"pointer"}}>+ Add</button>
+        </div>
+        {td.length===0?(
+          <div style={{textAlign:"center",padding:"28px 16px",color:C.muted}}><div style={{fontSize:28,marginBottom:6}}>🥗</div><div style={{fontSize:13}}>No food logged yet</div></div>
+        ):groups.map(({m,items})=>(
+          <div key={m}>
+            <div style={{padding:"8px 16px",fontSize:10,color:C.muted,letterSpacing:2,textTransform:"uppercase",display:"flex",justifyContent:"space-between",borderTop:`1px solid ${C.border}`}}>
+              <span>{m}</span><span style={{fontFamily:"monospace"}}>{items.reduce((s,e)=>s+e.calories,0)} kcal</span>
+            </div>
+            {items.map(e=>(
+              <div key={e.id} style={{display:"flex",alignItems:"center",padding:"9px 14px",gap:10}}>
+                <div style={{width:7,height:7,borderRadius:"50%",flexShrink:0,background:m==="Breakfast"?C.warning:m==="Lunch"?C.success:m==="Dinner"?C.blue:C.accent}}/>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{fontSize:13,color:C.text,fontWeight:500,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{e.name}</div>
+                  <div style={{fontSize:11,color:C.muted}}>P{Math.round(e.protein)}g C{Math.round(e.carbs)}g F{Math.round(e.fat)}g</div>
+                </div>
+                <span style={{fontSize:13,fontWeight:700,color:C.accent,fontFamily:"monospace",flexShrink:0}}>{e.calories}</span>
+                <button onClick={()=>setEntries(p=>p.filter(x=>x.id!==e.id))} style={{background:"none",border:"none",color:C.muted,cursor:"pointer",fontSize:17,padding:"0 2px",lineHeight:1}}>×</button>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+
+      <div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:20,padding:20}}>
+        <div style={{fontSize:10,color:C.muted,letterSpacing:2,textTransform:"uppercase",marginBottom:14}}>Weekly Calories</div>
+        <WeeklyBars data={last7.map(d=>({date:d,value:entries.filter(e=>e.date===d).reduce((s,e)=>s+e.calories,0)}))} max={goal} color={C.accent}/>
+      </div>
+
+      {modal&&<FoodModal onAdd={e=>{setEntries(p=>[...p,{...e,date:today}]);setModal(false);}} onClose={()=>setModal(false)}/>}
+    </div>
+  );
+}
+
+// ── WATER ──
+function WaterTab({waterLog,setWaterLog}) {
+  const [goal,setGoal]=useLS("water_goal",8);
+  const tw=waterLog[today]||0, pct=(tw/goal)*100;
+  return (
+    <div style={{display:"flex",flexDirection:"column",gap:14}}>
+      <div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:20,padding:22}}>
+        <div style={{display:"flex",alignItems:"center",gap:22}}>
+          <Ring pct={pct} color={C.cyan}>
+            <span style={{fontSize:22,fontWeight:800,color:C.text,fontFamily:"monospace"}}>{tw}</span>
+            <span style={{fontSize:9,color:C.muted,textTransform:"uppercase",letterSpacing:1}}>glasses</span>
+          </Ring>
+          <div style={{flex:1}}>
+            <div style={{fontSize:10,color:C.muted,letterSpacing:1,textTransform:"uppercase",marginBottom:6}}>Daily Goal</div>
+            <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:10}}>
+              <button onClick={()=>setGoal(g=>Math.max(1,g-1))} style={{width:28,height:28,borderRadius:7,border:`1px solid ${C.border}`,background:C.card,color:C.text,cursor:"pointer",fontSize:16}}>−</button>
+              <span style={{fontFamily:"monospace",fontWeight:700,color:C.cyan,fontSize:18}}>{goal}</span>
+              <button onClick={()=>setGoal(g=>g+1)} style={{width:28,height:28,borderRadius:7,border:`1px solid ${C.border}`,background:C.card,color:C.text,cursor:"pointer",fontSize:16}}>+</button>
+              <span style={{fontSize:11,color:C.muted}}>glasses</span>
+            </div>
+            <div style={{fontSize:13,color:pct>=100?C.success:C.muted}}>{pct>=100?"🎉 Goal reached!":goal-tw+" more to go"}</div>
+          </div>
+        </div>
+      </div>
+      <div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:20,padding:20}}>
+        <div style={{fontSize:10,color:C.muted,letterSpacing:2,textTransform:"uppercase",marginBottom:14}}>Today's Intake</div>
+        <div style={{display:"flex",flexWrap:"wrap",gap:8,marginBottom:14}}>
+          {Array.from({length:goal}).map((_,i)=>(
+            <div key={i} onClick={()=>setWaterLog(l=>({...l,[today]:i<tw?i:i+1}))} style={{width:38,height:46,borderRadius:8,border:`2px solid ${i<tw?C.cyan:C.border}`,background:i<tw?C.cyan+"22":"transparent",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",fontSize:18,transition:"all 0.15s"}}>
+              {i<tw?"💧":"○"}
+            </div>
+          ))}
+        </div>
+        <div style={{display:"flex",gap:7}}>
+          {[0.5,1,1.5,2].map(a=>(
+            <button key={a} onClick={()=>setWaterLog(l=>({...l,[today]:Math.min(goal,(l[today]||0)+a)}))} style={{flex:1,padding:"9px 0",borderRadius:10,border:`1px solid ${C.border}`,background:C.card,color:C.cyan,cursor:"pointer",fontWeight:700,fontSize:13}}>+{a}</button>
+          ))}
+        </div>
+        <button onClick={()=>setWaterLog(l=>({...l,[today]:Math.max(0,(l[today]||0)-1)}))} style={{width:"100%",marginTop:8,padding:"8px 0",borderRadius:10,border:`1px solid ${C.border}`,background:"transparent",color:C.muted,cursor:"pointer",fontSize:12}}>− Remove last</button>
+      </div>
+      <div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:20,padding:20}}>
+        <div style={{fontSize:10,color:C.muted,letterSpacing:2,textTransform:"uppercase",marginBottom:14}}>Weekly Water</div>
+        <WeeklyBars data={last7.map(d=>({date:d,value:waterLog[d]||0}))} max={goal} color={C.cyan} formatVal={v=>v+"gl"}/>
+      </div>
+    </div>
+  );
+}
+
+// ── WEIGHT ──
+function WeightTab({weightLog,setWeightLog}) {
+  const [inp,setInp]=useState("");
+  const [unit,setUnit]=useLS("weight_unit","kg");
+  const sorted=Object.entries(weightLog).sort((a,b)=>a[0].localeCompare(b[0]));
+  const tw=weightLog[today], last=sorted.length>1?sorted[sorted.length-2][1]:null;
+  const diff=tw&&last?(tw-last).toFixed(1):null;
+  const lo=sorted.length?Math.min(...sorted.map(e=>e[1])):null;
+  const hi=sorted.length?Math.max(...sorted.map(e=>e[1])):null;
+
+  function log(){const v=parseFloat(inp);if(!isNaN(v)&&v>0){setWeightLog(l=>({...l,[today]:v}));setInp("");}}
+
+  return (
+    <div style={{display:"flex",flexDirection:"column",gap:14}}>
+      <div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:20,padding:22}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:16}}>
+          <div>
+            <div style={{fontSize:10,color:C.muted,letterSpacing:2,textTransform:"uppercase",marginBottom:6}}>Today's Weight</div>
+            <div style={{display:"flex",alignItems:"baseline",gap:6}}>
+              <span style={{fontSize:36,fontWeight:800,color:C.purple,fontFamily:"monospace"}}>{tw||"—"}</span>
+              <span style={{fontSize:14,color:C.muted}}>{unit}</span>
+            </div>
+            {diff&&<div style={{fontSize:12,color:parseFloat(diff)<0?C.success:C.danger,marginTop:4}}>{parseFloat(diff)<0?"▼":"▲"} {Math.abs(diff)} {unit} from last</div>}
+          </div>
+          <div style={{display:"flex",gap:4}}>
+            {["kg","lbs"].map(u=>(
+              <button key={u} onClick={()=>setUnit(u)} style={{padding:"6px 12px",borderRadius:8,border:`1px solid ${unit===u?C.purple:C.border}`,background:unit===u?C.purple+"18":"transparent",color:unit===u?C.purple:C.muted,cursor:"pointer",fontSize:12,fontWeight:600}}>{u}</button>
+            ))}
+          </div>
+        </div>
+        <div style={{display:"flex",gap:8}}>
+          <input value={inp} onChange={e=>setInp(e.target.value)} onKeyDown={e=>e.key==="Enter"&&log()} placeholder={`Enter weight (${unit})`} type="number" style={{flex:1,background:C.card,border:`1px solid ${C.border}`,borderRadius:10,color:C.text,padding:"10px 14px",fontSize:14}}/>
+          <button onClick={log} style={{padding:"10px 20px",borderRadius:10,border:"none",background:C.purple,color:"#fff",fontWeight:700,fontSize:14,cursor:"pointer"}}>Log</button>
+        </div>
+      </div>
+      {sorted.length>0&&(
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+          {[{l:"Lowest",v:lo,c:C.success},{l:"Highest",v:hi,c:C.danger}].map(s=>(
+            <div key={s.l} style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:16,padding:16}}>
+              <div style={{fontSize:10,color:C.muted,letterSpacing:1,textTransform:"uppercase",marginBottom:6}}>{s.l}</div>
+              <div style={{fontSize:22,fontWeight:800,color:s.c,fontFamily:"monospace"}}>{s.v}</div>
+              <div style={{fontSize:11,color:C.muted}}>{unit}</div>
+            </div>
+          ))}
+        </div>
+      )}
+      {sorted.length>1&&(
+        <div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:20,padding:20}}>
+          <div style={{fontSize:10,color:C.muted,letterSpacing:2,textTransform:"uppercase",marginBottom:14}}>Weight Trend</div>
+          <svg width="100%" viewBox="0 0 300 100" preserveAspectRatio="none" style={{display:"block"}}>
+            {(()=>{
+              const vals=sorted.map(e=>e[1]);
+              const mn=Math.min(...vals)-1, mx=Math.max(...vals)+1;
+              const pts=sorted.map((e,i)=>`${sorted.length===1?150:(i/(sorted.length-1))*300},${100-((e[1]-mn)/(mx-mn))*100}`).join(" ");
+              return <>
+                <polyline points={pts} fill="none" stroke={C.purple} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                {sorted.map((e,i)=>{const x=sorted.length===1?150:(i/(sorted.length-1))*300,y=100-((e[1]-mn)/(mx-mn))*100;return <circle key={i} cx={x} cy={y} r={3} fill={C.purple}/>;})}
+              </>;
+            })()}
+          </svg>
+        </div>
+      )}
+      {sorted.length>0&&(
+        <div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:20,padding:"16px 0"}}>
+          <div style={{padding:"0 16px 12px",fontSize:10,color:C.muted,letterSpacing:2,textTransform:"uppercase"}}>History</div>
+          {[...sorted].reverse().slice(0,10).map(([date,val])=>(
+            <div key={date} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"9px 16px",borderTop:`1px solid ${C.border}`}}>
+              <span style={{fontSize:13,color:date===today?C.purple:C.muted}}>{date===today?"Today":date}</span>
+              <div style={{display:"flex",alignItems:"center",gap:10}}>
+                <span style={{fontSize:15,fontWeight:700,color:C.text,fontFamily:"monospace"}}>{val} {unit}</span>
+                <button onClick={()=>setWeightLog(l=>{const n={...l};delete n[date];return n;})} style={{background:"none",border:"none",color:C.muted,cursor:"pointer",fontSize:16}}>×</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── SLEEP ──
+function SleepTab({sleepLog,setSleepLog}) {
+  const [bed,setBed]=useState("23:00");
+  const [wake,setWake]=useState("07:00");
+  const [quality,setQuality]=useState("good");
+  const ts=sleepLog[today];
+  const avg=(()=>{const vals=last7.map(d=>sleepLog[d]?.hours).filter(Boolean);return vals.length?(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1):null;})();
+
+  function calcH(b,w){const[bh,bm]=b.split(":").map(Number),[wh,wm]=w.split(":").map(Number);let m=(wh*60+wm)-(bh*60+bm);if(m<0)m+=1440;return parseFloat((m/60).toFixed(1));}
+
+  const pct=ts?(ts.hours/8)*100:0;
+  const sc=!ts?C.muted:ts.hours>=7?C.success:ts.hours>=6?C.warning:C.danger;
+  const QUAL=[{v:"great",l:"😴 Great"},{v:"good",l:"😊 Good"},{v:"okay",l:"😐 Okay"},{v:"bad",l:"😔 Poor"}];
+
+  return (
+    <div style={{display:"flex",flexDirection:"column",gap:14}}>
+      <div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:20,padding:22}}>
+        <div style={{display:"flex",alignItems:"center",gap:22}}>
+          <Ring pct={pct} color={sc}>
+            <span style={{fontSize:22,fontWeight:800,color:C.text,fontFamily:"monospace"}}>{ts?.hours||"—"}</span>
+            <span style={{fontSize:9,color:C.muted,textTransform:"uppercase",letterSpacing:1}}>hours</span>
+          </Ring>
+          <div style={{flex:1}}>
+            <div style={{fontSize:10,color:C.muted,letterSpacing:1,textTransform:"uppercase",marginBottom:8}}>Last Night</div>
+            {ts?(<>
+              <div style={{fontSize:13,color:C.text,marginBottom:4}}>🌙 {ts.bedtime} → 🌅 {ts.wakeTime}</div>
+              <div style={{fontSize:12,color:sc,fontWeight:600}}>{ts.hours>=7?"Well rested":ts.hours>=6?"Adequate":"Insufficient"}</div>
+              {avg&&<div style={{fontSize:11,color:C.muted,marginTop:6}}>7-day avg: {avg}h</div>}
+            </>):(<div style={{fontSize:13,color:C.muted}}>No sleep logged yet</div>)}
+          </div>
+        </div>
+      </div>
+      <div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:20,padding:20}}>
+        <div style={{fontSize:10,color:C.muted,letterSpacing:2,textTransform:"uppercase",marginBottom:14}}>Log Sleep</div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:14}}>
+          {[{l:"🌙 Bedtime",v:bed,set:setBed},{l:"🌅 Wake Up",v:wake,set:setWake}].map(f=>(
+            <div key={f.l}>
+              <div style={{fontSize:11,color:C.muted,marginBottom:6}}>{f.l}</div>
+              <input type="time" value={f.v} onChange={e=>f.set(e.target.value)} style={{width:"100%",background:C.card,border:`1px solid ${C.border}`,borderRadius:10,color:C.text,padding:"10px 12px",fontSize:14,colorScheme:"dark"}}/>
+            </div>
+          ))}
+        </div>
+        <div style={{fontSize:11,color:C.muted,marginBottom:8}}>Quality</div>
+        <div style={{display:"flex",gap:6,marginBottom:14}}>
+          {QUAL.map(q=>(
+            <button key={q.v} onClick={()=>setQuality(q.v)} style={{flex:1,padding:"7px 0",borderRadius:9,border:`1px solid ${quality===q.v?C.purple:C.border}`,background:quality===q.v?C.purple+"18":"transparent",color:quality===q.v?C.purple:C.muted,cursor:"pointer",fontSize:11,fontWeight:600,transition:"all 0.15s"}}>{q.l}</button>
+          ))}
+        </div>
+        <div style={{textAlign:"center",fontSize:12,color:C.muted,marginBottom:12}}>Duration: <span style={{color:C.text,fontWeight:700,fontFamily:"monospace"}}>{calcH(bed,wake)}h</span></div>
+        <button onClick={()=>setSleepLog(l=>({...l,[today]:{hours:calcH(bed,wake),bedtime:bed,wakeTime:wake,quality}}))} style={{width:"100%",padding:"12px 0",borderRadius:10,border:"none",background:C.purple,color:"#fff",fontWeight:700,fontSize:14,cursor:"pointer"}}>Log Sleep</button>
+      </div>
+      <div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:20,padding:20}}>
+        <div style={{fontSize:10,color:C.muted,letterSpacing:2,textTransform:"uppercase",marginBottom:14}}>Weekly Sleep</div>
+        <WeeklyBars data={last7.map(d=>({date:d,value:sleepLog[d]?.hours||0}))} max={8} color={C.purple} formatVal={v=>v+"h"}/>
+      </div>
+    </div>
+  );
+}
+
+// ── STEPS ──
+function StepsTab({stepsLog,setStepsLog}) {
+  const [inp,setInp]=useState("");
+  const [goal,setGoal]=useLS("steps_goal",10000);
+  const ts=stepsLog[today]||0, pct=(ts/goal)*100;
+  const sc=pct>=100?C.success:pct>=60?C.accent:C.warning;
+
+  function add(v){const val=parseInt(v||inp);if(!isNaN(val)&&val>0){setStepsLog(l=>({...l,[today]:(l[today]||0)+val}));setInp("");}}
+
+  return (
+    <div style={{display:"flex",flexDirection:"column",gap:14}}>
+      <div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:20,padding:22}}>
+        <div style={{display:"flex",alignItems:"center",gap:22}}>
+          <Ring pct={pct} color={sc}>
+            <span style={{fontSize:ts>=10000?15:20,fontWeight:800,color:C.text,fontFamily:"monospace"}}>{ts.toLocaleString()}</span>
+            <span style={{fontSize:9,color:C.muted,textTransform:"uppercase",letterSpacing:1}}>steps</span>
+          </Ring>
+          <div style={{flex:1}}>
+            <div style={{fontSize:10,color:C.muted,letterSpacing:1,textTransform:"uppercase",marginBottom:6}}>Daily Goal</div>
+            <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:10}}>
+              <button onClick={()=>setGoal(g=>Math.max(1000,g-1000))} style={{width:28,height:28,borderRadius:7,border:`1px solid ${C.border}`,background:C.card,color:C.text,cursor:"pointer",fontSize:16}}>−</button>
+              <span style={{fontFamily:"monospace",fontWeight:700,color:sc,fontSize:14}}>{goal.toLocaleString()}</span>
+              <button onClick={()=>setGoal(g=>g+1000)} style={{width:28,height:28,borderRadius:7,border:`1px solid ${C.border}`,background:C.card,color:C.text,cursor:"pointer",fontSize:16}}>+</button>
+            </div>
+            <div style={{fontSize:12,color:pct>=100?C.success:C.muted}}>{pct>=100?"🎉 Goal crushed!":Math.max(0,goal-ts).toLocaleString()+" steps left"}</div>
+            <div style={{fontSize:11,color:C.muted,marginTop:4}}>≈ {(ts*0.000762).toFixed(2)} km · ≈ {Math.round(ts*0.04)} kcal</div>
+          </div>
+        </div>
+      </div>
+      <div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:20,padding:20}}>
+        <div style={{fontSize:10,color:C.muted,letterSpacing:2,textTransform:"uppercase",marginBottom:14}}>Add Steps</div>
+        <div style={{display:"flex",gap:8,marginBottom:10}}>
+          <input value={inp} onChange={e=>setInp(e.target.value)} onKeyDown={e=>e.key==="Enter"&&add()} placeholder="Enter steps" type="number" style={{flex:1,background:C.card,border:`1px solid ${C.border}`,borderRadius:10,color:C.text,padding:"10px 14px",fontSize:14}}/>
+          <button onClick={()=>add()} style={{padding:"10px 18px",borderRadius:10,border:"none",background:C.accent,color:"#000",fontWeight:700,fontSize:14,cursor:"pointer"}}>Add</button>
+        </div>
+        <div style={{display:"flex",gap:6}}>
+          {[500,1000,2000,5000].map(q=>(
+            <button key={q} onClick={()=>add(q)} style={{flex:1,padding:"8px 0",borderRadius:10,border:`1px solid ${C.border}`,background:C.card,color:C.accent,cursor:"pointer",fontWeight:700,fontSize:12}}>+{q>=1000?q/1000+"k":q}</button>
+          ))}
+        </div>
+        <button onClick={()=>setStepsLog(l=>({...l,[today]:0}))} style={{width:"100%",marginTop:8,padding:"8px 0",borderRadius:10,border:`1px solid ${C.border}`,background:"transparent",color:C.muted,cursor:"pointer",fontSize:12}}>Reset today</button>
+      </div>
+      <div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:20,padding:20}}>
+        <div style={{fontSize:10,color:C.muted,letterSpacing:2,textTransform:"uppercase",marginBottom:14}}>Weekly Steps</div>
+        <WeeklyBars data={last7.map(d=>({date:d,value:stepsLog[d]||0}))} max={goal} color={C.accent} formatVal={v=>v>=1000?(v/1000).toFixed(1)+"k":""+v}/>
+      </div>
+    </div>
+  );
+}
+
+// ── DASHBOARD ──
+function Dashboard({entries,waterLog,weightLog,sleepLog,stepsLog,calGoal,stepsGoal,waterGoal}) {
+  const td=entries.filter(e=>e.date===today);
+  const totCal=td.reduce((s,e)=>s+e.calories,0);
+  const tw=waterLog[today]||0, ts=stepsLog[today]||0, tsleep=sleepLog[today], tw2=weightLog[today];
+  const cards=[
+    {icon:"🔥",l:"Calories",v:totCal,u:"kcal",goal:calGoal,raw:totCal,color:C.accent},
+    {icon:"💧",l:"Water",v:tw,u:`/ ${waterGoal} gl`,goal:waterGoal,raw:tw,color:C.cyan},
+    {icon:"👟",l:"Steps",v:ts.toLocaleString(),u:"steps",goal:stepsGoal,raw:ts,color:C.warning},
+    {icon:"🌙",l:"Sleep",v:tsleep?.hours||"—",u:"hrs",goal:8,raw:tsleep?.hours,color:C.purple},
+  ];
+  return (
+    <div style={{display:"flex",flexDirection:"column",gap:14}}>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+        {cards.map(c=>(
+          <div key={c.l} style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:16,padding:16}}>
+            <div style={{fontSize:18,marginBottom:6}}>{c.icon}</div>
+            <div style={{fontSize:10,color:C.muted,letterSpacing:1,textTransform:"uppercase",marginBottom:4}}>{c.l}</div>
+            <div style={{display:"flex",alignItems:"baseline",gap:4}}>
+              <span style={{fontSize:22,fontWeight:800,color:c.color,fontFamily:"monospace"}}>{c.v}</span>
+              <span style={{fontSize:10,color:C.muted}}>{c.u}</span>
+            </div>
+            <Bar v={c.raw||0} max={c.goal} color={c.color}/>
+          </div>
+        ))}
+      </div>
+      <div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:16,padding:16,display:"flex",alignItems:"center",gap:16}}>
+        <span style={{fontSize:24}}>⚖️</span>
+        <div style={{flex:1}}>
+          <div style={{fontSize:10,color:C.muted,letterSpacing:1,textTransform:"uppercase"}}>Today's Weight</div>
+          <div style={{display:"flex",alignItems:"baseline",gap:4}}>
+            <span style={{fontSize:26,fontWeight:800,color:C.blue,fontFamily:"monospace"}}>{tw2||"Not logged"}</span>
+            {tw2&&<span style={{fontSize:12,color:C.muted}}>kg</span>}
+          </div>
+        </div>
+      </div>
+      <div style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:20,padding:20}}>
+        <div style={{fontSize:10,color:C.muted,letterSpacing:2,textTransform:"uppercase",marginBottom:16}}>This Week at a Glance</div>
+        <div style={{display:"flex",flexDirection:"column",gap:10}}>
+          {[
+            {label:"Calories",data:last7.map(d=>entries.filter(e=>e.date===d).reduce((s,e)=>s+e.calories,0)),max:calGoal,color:C.accent},
+            {label:"Water",data:last7.map(d=>waterLog[d]||0),max:waterGoal,color:C.cyan},
+            {label:"Sleep",data:last7.map(d=>sleepLog[d]?.hours||0),max:8,color:C.purple},
+            {label:"Steps",data:last7.map(d=>stepsLog[d]||0),max:stepsGoal,color:C.warning},
+          ].map(m=>{
+            const nonZero=m.data.filter(Boolean);
+            const avg=nonZero.length?Math.round(nonZero.reduce((a,b)=>a+b,0)/nonZero.length*10)/10:0;
+            return (
+              <div key={m.label}>
+                <div style={{display:"flex",justifyContent:"space-between",marginBottom:4}}>
+                  <span style={{fontSize:11,color:C.muted}}>{m.label}</span>
+                  <span style={{fontSize:10,color:m.color,fontFamily:"monospace"}}>{avg} avg</span>
+                </div>
+                <div style={{display:"flex",gap:3,alignItems:"flex-end",height:24}}>
+                  {m.data.map((v,i)=>(
+                    <div key={i} style={{flex:1,borderRadius:3,background:last7[i]===today?m.color:v>0?m.color+"55":C.border,height:`${Math.max((v/m.max)*24,v>0?4:2)}px`,transition:"height 0.3s"}}/>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── APP ──
+function App() {
+  const [tab,setTab]=useState("dashboard");
+  const [entries,setEntries]=useLS("cal_entries",[]);
+  const [calGoal,setCalGoal]=useLS("cal_goal",2000);
+  const [waterLog,setWaterLog]=useLS("water_log",{});
+  const [weightLog,setWeightLog]=useLS("weight_log",{});
+  const [sleepLog,setSleepLog]=useLS("sleep_log",{});
+  const [stepsLog,setStepsLog]=useLS("steps_log",{});
+  const [stepsGoal]=useLS("steps_goal",10000);
+  const [waterGoal]=useLS("water_goal",8);
+  const active=TABS.find(t=>t.id===tab);
+
+  return (
+    <div style={{minHeight:"100vh",background:C.bg,fontFamily:"'DM Sans',sans-serif",color:C.text}}>
+      {/* Sticky header */}
+      <div style={{position:"sticky",top:0,zIndex:50,background:C.bg+"ee",backdropFilter:"blur(12px)",borderBottom:`1px solid ${C.border}`,padding:"14px 16px 0"}}>
+        <div style={{maxWidth:480,margin:"0 auto"}}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
+            <div>
+              <div style={{fontSize:10,color:C.muted,letterSpacing:2,textTransform:"uppercase"}}>{new Date().toLocaleDateString("en-US",{weekday:"long",month:"short",day:"numeric"})}</div>
+              <div style={{fontSize:20,fontWeight:700}}>{active.icon} {active.label}</div>
+            </div>
+            <div style={{width:36,height:36,borderRadius:10,background:C.card,border:`1px solid ${C.border}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:16}}>❤️</div>
+          </div>
+          <div style={{display:"flex",gap:2,overflowX:"auto",WebkitOverflowScrolling:"touch"}}>
+            {TABS.map(t=>(
+              <button key={t.id} onClick={()=>setTab(t.id)} style={{padding:"7px 11px",borderRadius:"10px 10px 0 0",border:"none",cursor:"pointer",whiteSpace:"nowrap",fontSize:12,fontWeight:600,flexShrink:0,background:tab===t.id?C.surface:"transparent",color:tab===t.id?C.accent:C.muted,borderBottom:tab===t.id?`2px solid ${C.accent}`:"2px solid transparent",transition:"all 0.15s"}}>
+                {t.icon} {t.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Content */}
+      <div style={{maxWidth:480,margin:"0 auto",padding:"20px 16px 100px"}}>
+        {tab==="dashboard"&&<Dashboard entries={entries} waterLog={waterLog} weightLog={weightLog} sleepLog={sleepLog} stepsLog={stepsLog} calGoal={calGoal} stepsGoal={stepsGoal} waterGoal={waterGoal}/>}
+        {tab==="calories"&&<CalTab entries={entries} setEntries={setEntries} goal={calGoal} setGoal={setCalGoal}/>}
+        {tab==="water"&&<WaterTab waterLog={waterLog} setWaterLog={setWaterLog}/>}
+        {tab==="weight"&&<WeightTab weightLog={weightLog} setWeightLog={setWeightLog}/>}
+        {tab==="sleep"&&<SleepTab sleepLog={sleepLog} setSleepLog={setSleepLog}/>}
+        {tab==="steps"&&<StepsTab stepsLog={stepsLog} setStepsLog={setStepsLog}/>}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
